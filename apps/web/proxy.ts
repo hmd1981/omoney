@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   if (pathname === '/') {
     const url = request.nextUrl.clone();
     url.pathname = '/fa';
-    return NextResponse.redirect(url, 307);
+    return NextResponse.redirect(url, 308);
   }
   return NextResponse.next();
 }
