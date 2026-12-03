@@ -8,7 +8,6 @@ import { getWhatsAppHref } from '../lib/whatsapp';
 import { AssistantWidget } from './assistant-widget';
 import { InstitutionalFooter } from './institutional-footer';
 import { LanguageSwitcher } from './language-switcher';
-import { LocaleDocumentAttributes } from './locale-document-attributes';
 import { SiteHeaderAuth } from './site-header-auth';
 import { SiteMobileNav } from './site-mobile-nav';
 
@@ -33,7 +32,6 @@ export async function SiteShell({
 
   return (
     <main dir={t.dir} className="min-h-screen">
-      <LocaleDocumentAttributes locale={locale} />
       <header className="site-header text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:py-4 md:px-6">
           <Link href={`/${locale}`} className="flex min-w-0 items-center gap-2 sm:gap-3">

@@ -37,8 +37,9 @@ export const content: Record<Locale, SiteContent> = {
     dir: 'rtl',
     brand: 'اومانی',
     meta: {
-      title: 'اومانی | صرافی و حواله بین‌المللی',
-      description: 'اومانی، مسیر مطمئن تبادل ارز و انتقال بین‌المللی پول میان عمان، امارات، ترکیه و بازارهای جهانی.'
+      title: 'صرافی ایرانی اومانی | حواله ارزی و نرخ روز ارز',
+      description:
+        'صرافی اومانی، خدمات ارزی و حواله بین‌المللی برای ایرانیان. مشاهده نرخ روز ارز، تبدیل آنلاین ارز و ثبت درخواست حواله با پشتیبانی فارسی.'
     },
     nav: [
       { label: 'درباره ما', href: '/fa/about' },
@@ -75,8 +76,9 @@ export const content: Record<Locale, SiteContent> = {
     dir: 'ltr',
     brand: 'OMoney',
     meta: {
-      title: 'OMoney | Exchange and International Remittance',
-      description: 'Trusted exchange and international money transfer between Oman, UAE, Turkey, and global markets.'
+      title: 'OMoney | Iranian Currency Exchange & International Remittance',
+      description:
+        'Explore OMoney currency exchange and international remittance services, live exchange rates, currency conversion tools, and multilingual customer support.'
     },
     nav: [
       { label: 'About', href: '/en/about' },

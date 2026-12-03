@@ -12,14 +12,23 @@ import { MediaBackground } from '../../components/media-background';
 import { HomepageRatesProvider } from '../../components/homepage-rates';
 import { JsonLd } from '../../components/json-ld';
 import { content } from '../../lib/content';
-import { faqPageJsonLd, organizationJsonLd } from '../../lib/json-ld';
+import { faqPageJsonLd, organizationJsonLd, webPageJsonLd, websiteJsonLd } from '../../lib/json-ld';
 import { getHomepageRates } from '../../lib/homepage-rates';
 import { getMediaPlacements } from '../../lib/media';
 import { visualAssets } from '../../lib/visual-assets';
-import { isLocale, Locale } from '../../lib/i18n';
+import { isLocale, locales, Locale } from '../../lib/i18n';
 import { homeMetadata } from '../../lib/seo';
 import { getWhatsAppHref } from '../../lib/whatsapp';
 import { guidePageTitles } from '../../lib/corridor-guides';
+
+// Public marketing pages are revalidated in the background so they can be
+// cached by the CDN instead of being rendered (and served no-store) on every
+// request. 60s keeps published rates close to live without caching private data.
+export const revalidate = 60;
+
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
 
 export async function generateMetadata({
   params
@@ -64,17 +73,17 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
 
   const whyPoints = {
     fa: [
-      ['مسقط', 'دفتر مرکزی و مسیر حواله عمان با پشتیبانی عملیاتی مستقیم.'],
+      ['مسقط', 'مسیر حواله عمان با پشتیبانی عملیاتی مستقیم.'],
       ['دبی', 'مسیر پرتقاضای امارات با هماهنگی و پیگیری شفاف.'],
       ['استانبول', 'پل ترکیه، اروپا و مقاصد منتخب بین‌المللی.']
     ],
     en: [
-      ['Muscat', 'Headquarters and Oman remittance corridor with direct operations support.'],
+      ['Muscat', 'Oman remittance corridor with direct operations support.'],
       ['Dubai', 'High-demand UAE corridor with transparent coordination and follow-up.'],
       ['Istanbul', 'Bridge to Turkey, Europe, and selected international destinations.']
     ],
     ar: [
-      ['مسقط', 'المقر الرئيسي ومسار تحويلات عُمان بدعم تشغيلي مباشر.'],
+      ['مسقط', 'مسار تحويلات عُمان بدعم تشغيلي مباشر.'],
       ['دبي', 'مسار إماراتي عالي الطلب بتنسيق ومتابعة واضحة.'],
       ['إسطنبول', 'جسر تركيا وأوروبا والمقاصد الدولية المختارة.']
     ]
@@ -83,6 +92,15 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   return (
     <SiteShell locale={locale}>
       <JsonLd data={organizationJsonLd(locale)} />
+      <JsonLd data={websiteJsonLd(locale)} />
+      <JsonLd
+        data={webPageJsonLd({
+          locale,
+          path: `/${locale}`,
+          name: t.meta.title,
+          description: t.meta.description
+        })}
+      />
       <JsonLd data={faqPageJsonLd(faq)} />
 
       <HomepageRatesProvider initialRates={initialRates}>

@@ -20,6 +20,16 @@ export const localeHtmlLang: Record<Locale, string> = {
   ar: 'ar-AE'
 };
 
+/**
+ * Text direction per locale. Rendered on the <html> element server-side so
+ * crawlers and no-JS clients receive the correct document direction.
+ */
+export const contentDir: Record<Locale, 'rtl' | 'ltr'> = {
+  fa: 'rtl',
+  en: 'ltr',
+  ar: 'rtl'
+};
+
 export function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }

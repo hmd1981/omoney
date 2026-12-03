@@ -10,17 +10,17 @@ import type { MediaPlacementMap } from '../lib/media';
 
 const offices = {
   fa: [
-    { city: 'مسقط', role: 'دفتر مرکزی · صرافی در مسقط', note: 'حواله عمان · OMR' },
+    { city: 'مسقط', role: 'مسیر حواله · صرافی برای مشتریان عمان', note: 'حواله عمان · OMR' },
     { city: 'دبی', role: 'مسیر عملیاتی امارات', note: 'حواله دبی · AED' },
     { city: 'استانبول', role: 'پل ترکیه و اروپا', note: 'حواله ترکیه · TRY' }
   ],
   en: [
-    { city: 'Muscat', role: 'Headquarters · Exchange in Muscat', note: 'Money transfer Oman · OMR' },
+    { city: 'Muscat', role: 'Remittance corridor · Exchange for Oman clients', note: 'Money transfer Oman · OMR' },
     { city: 'Dubai', role: 'UAE operational corridor', note: 'UAE remittance · AED' },
     { city: 'Istanbul', role: 'Turkey & Europe bridge', note: 'Turkey remittance · TRY' }
   ],
   ar: [
-    { city: 'مسقط', role: 'المقر الرئيسي · صرافة في مسقط', note: 'تحويلات عُمان · OMR' },
+    { city: 'مسقط', role: 'مسار تحويلات · صرافة لعملاء عُمان', note: 'تحويلات عُمان · OMR' },
     { city: 'دبي', role: 'مسار تشغيلي في الإمارات', note: 'تحويلات الإمارات · AED' },
     { city: 'إسطنبول', role: 'جسر تركيا وأوروبا', note: 'تحويلات تركيا · TRY' }
   ]

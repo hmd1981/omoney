@@ -23,17 +23,29 @@ import {
   corridorGuides,
   guideMeta,
   guideScenes,
+  guideSlugs,
   isGuideSlug
 } from '../../../lib/corridor-guides';
 import { getMediaPlacements } from '../../../lib/media';
-import { isLocale, Locale } from '../../../lib/i18n';
+import { isLocale, locales, Locale } from '../../../lib/i18n';
 import {
   absoluteUrl,
+  getPageMeta,
+  ogImagePath,
   languageAlternates,
   localizedPath,
   pageMetadata,
+  publicPages,
   type PublicPage
 } from '../../../lib/seo';
+import { JsonLd } from '../../../components/json-ld';
+import {
+  articleJsonLd,
+  breadcrumbJsonLd,
+  faqPageJsonLd,
+  organizationJsonLd,
+  webPageJsonLd
+} from '../../../lib/json-ld';
 import { getWhatsAppHref } from '../../../lib/whatsapp';
 
 const pages = {
@@ -77,6 +89,16 @@ const pages = {
 
 const corePublicPages: PublicPage[] = ['about', 'services', 'rates', 'faq', 'contact', 'terms', 'privacy'];
 
+// Public marketing pages are revalidated in the background so they can be
+// cached by the CDN instead of being rendered (and served no-store) on every
+// request. 60s keeps published rates close to live without caching private data.
+export const revalidate = 60;
+
+export function generateStaticParams() {
+  const slugs = [...publicPages, ...guideSlugs] as string[];
+  return locales.flatMap((locale) => slugs.map((page) => ({ locale, page })));
+}
+
 export async function generateMetadata({
   params
 }: {
@@ -88,6 +110,7 @@ export async function generateMetadata({
 
   if (isGuideSlug(page)) {
     const meta = guideMeta[locale][page];
+    const imageUrl = absoluteUrl(ogImagePath(locale));
     return {
       title: meta.title,
       description: meta.description,
@@ -103,8 +126,15 @@ export async function generateMetadata({
         description: meta.description,
         url: absoluteUrl(localizedPath(locale, page)),
         siteName: 'OMoney',
-        locale,
-        type: 'article'
+        locale: locale === 'fa' ? 'fa_IR' : locale === 'ar' ? 'ar_AE' : 'en_US',
+        type: 'article',
+        images: [{ url: imageUrl, width: 1200, height: 630, alt: meta.title }]
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: meta.title,
+        description: meta.description,
+        images: [{ url: imageUrl, width: 1200, height: 630, alt: meta.title }]
       }
     };
   }
@@ -224,16 +254,16 @@ const aboutPage = {
       ['پشتیبانی واقعی', 'مشتری با کارشناس انسانی صحبت می‌کند؛ نه با یک فرآیند مبهم یا کاملاً خودکار.']
     ],
     body: [
-      'اومانی با پشتوانه بیش از نیم قرن تجربه در حوزه پول، ارز و مبادلات بین‌المللی، ارائه‌دهنده خدمات تخصصی صرافی، حواله و تبادل ارز برای مشتریان در عمان، امارات، ترکیه و ایران است. دفتر مرکزی اومانی در مسقط قرار دارد و خدمات ما با پوشش فعال در مسیرهای مالی منطقه‌ای، از جمله صرافی در مسقط، صرافی در دبی و صرافی در استانبول، به‌صورت حرفه‌ای و هماهنگ ارائه می‌شود.',
+      'اومانی با پشتوانه بیش از نیم قرن تجربه در حوزه پول، ارز و مبادلات بین‌المللی، ارائه‌دهنده خدمات تخصصی صرافی، حواله و تبادل ارز برای مشتریان در عمان، امارات، ترکیه و ایران است. خدمات ما با پوشش فعال در مسیرهای مالی منطقه‌ای، از جمله صرافی در مسقط، صرافی در دبی و صرافی در استانبول، به‌صورت حرفه‌ای و هماهنگ ارائه می‌شود.',
       'ما با تکیه بر تجربه عملی، شناخت دقیق بازارهای مالی منطقه و حضور در مهم‌ترین مسیرهای تبادل ارزی، خدمات حواله بین‌المللی، تبدیل ارز، پرداخت‌های تجاری و مشاوره مالی را با رویکردی شفاف، امن و مسئولانه ارائه می‌کنیم. امکان انجام مبادلات حضوری، تحویل ارز نقدی، واریز به حساب، انتقال بین‌المللی وجه و هماهنگی تحویل در مقاصد مختلف، متناسب با نیاز هر مشتری بررسی و اجرا می‌شود.',
       'اومانی تلاش می‌کند فرآیند انتقال و تبدیل ارز را برای مشتریان ایرانی و بین‌المللی ساده، مطمئن و قابل اعتماد کند. از حواله عمان و حواله ترکیه تا تبادلات مالی میان امارات، اروپا، کانادا و سایر مقاصد جهانی، تمامی مراحل با دقت عملیاتی، امنیت اطلاعات و همراهی انسانی مدیریت می‌شود.',
       'هدف ما این است که هر درخواست، از مشاوره اولیه تا اجرای نهایی، با استانداردی حرفه‌ای و مبتنی بر اعتماد پیش برود؛ به‌گونه‌ای که مشتریان بتوانند با اطمینان، مناسب‌ترین مسیر انتقال یا تبدیل ارز خود را انتخاب کنند و از خدمات یک مجموعه معتبر صرافی در عمان و منطقه بهره‌مند شوند.'
     ],
     contactTitle: 'ارتباط مستقیم با اومانی',
     contactCopy: 'برای بررسی مسیر انتقال، مدارک مورد نیاز یا زمان تقریبی پردازش، با تیم پشتیبانی اومانی در تماس باشید.',
-    officesTitle: 'دفاتر و مسیرهای عملیاتی',
+    officesTitle: 'مسیرهای عملیاتی',
     offices: [
-      ['دفتر عمان', 'مسقط · دفتر مرکزی و مسیر حواله عمان'],
+      ['مسیر عمان', 'مسقط · مسیر حواله عمان'],
       ['دفتر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
     ]
   },
@@ -258,16 +288,16 @@ const aboutPage = {
       ['Real support', 'Clients speak with a human specialist, not an opaque or fully automated process.']
     ],
     body: [
-      'OMoney draws on more than half a century of experience in money, currency, and international exchange, providing specialized exchange, remittance, and currency services for clients in Oman, the UAE, Turkey, and Iran. Our headquarters is in Muscat, and we deliver services across active regional financial routes, including exchange operations in Muscat, Dubai, and Istanbul.',
+      'OMoney draws on more than half a century of experience in money, currency, and international exchange, providing specialized exchange, remittance, and currency services for clients in Oman, the UAE, Turkey, and Iran. We deliver services across active regional financial routes, including exchange operations in Muscat, Dubai, and Istanbul.',
       'With practical market experience and knowledge of key currency corridors, we provide international remittance, currency exchange, commercial payments, and financial advisory services with a transparent, secure, and responsible approach. In-person transactions, cash currency delivery, account transfers, international fund transfers, and coordinated delivery are reviewed according to each client’s needs.',
       'OMoney works to make currency transfer and exchange simple, reliable, and trustworthy for Iranian and international clients. From Oman and Turkey remittance routes to financial exchanges involving the UAE, Europe, Canada, and other global destinations, each stage is managed with operational precision, information security, and human support.',
       'Our goal is for every request, from initial consultation to final execution, to meet a professional standard built on trust, so clients can confidently choose the most suitable transfer or exchange route with a trusted exchange group in Oman and across the region.'
     ],
     contactTitle: 'Direct contact with OMoney',
     contactCopy: 'Speak with our support team about transfer corridors, required documents, and expected processing times.',
-    officesTitle: 'Offices and operating corridors',
+    officesTitle: 'Operating corridors',
     offices: [
-      ['Oman office', 'Muscat · Headquarters and Oman remittance corridor'],
+      ['Oman corridor', 'Muscat · Oman remittance corridor'],
       ['Turkey office', 'Istanbul · Turkey and Europe corridor']
     ]
   },
@@ -299,9 +329,9 @@ const aboutPage = {
     ],
     contactTitle: 'تواصل مباشر مع أوماني',
     contactCopy: 'تواصل مع فريق الدعم بخصوص مسار التحويل والمستندات المطلوبة والمدة المتوقعة.',
-    officesTitle: 'المكاتب والمسارات التشغيلية',
+    officesTitle: 'المسارات التشغيلية',
     offices: [
-      ['مكتب عُمان', 'مسقط · المقر الرئيسي ومسار تحويلات عُمان'],
+      ['مسار عُمان', 'مسقط · مسار تحويلات عُمان'],
       ['مكتب تركيا', 'إسطنبول · مسار تركيا وأوروبا']
     ]
   }
@@ -315,7 +345,7 @@ const contactPage = {
       'تیم اومانی از مسقط، استانبول و کانال‌های ارتباطی بین‌المللی پاسخگوی سوالات شما درباره حواله، تبدیل ارز، مدارک و زمان پردازش است.',
     introTitle: 'چگونه با اومانی ارتباط بگیرید؟',
     introBody: [
-      'اومانی یک خدمات صرافی و حواله بین‌المللی با دفتر مرکزی در مسقط است. مشتریان می‌توانند پیش از ثبت درخواست، درباره مسیر انتقال، نرخ تقریبی، مدارک مورد نیاز و زمان پردازش با کارشناسان ما صحبت کنند. برخلاف سامانه‌های کاملاً خودکار، هر درخواست توسط تیم عملیاتی بررسی می‌شود.',
+      'اومانی یک خدمات صرافی و حواله بین‌المللی است که مسیر مسقط و مسیرهای منطقه‌ای را پوشش می‌دهد. مشتریان می‌توانند پیش از ثبت درخواست، درباره مسیر انتقال، نرخ تقریبی، مدارک مورد نیاز و زمان پردازش با کارشناسان ما صحبت کنند. برخلاف سامانه‌های کاملاً خودکار، هر درخواست توسط تیم عملیاتی بررسی می‌شود.',
       'برای سوالات فوری و هماهنگی روزانه، واتساپ و تماس تلفنی سریع‌ترین راه‌های ارتباطی هستند. برای ارسال مدارک یا پیگیری رسمی، ایمیل و ثبت درخواست در پلتفرم نیز در دسترس است. لطفاً اطلاعات حساس را فقط از طریق کانال‌های رسمی اومانی به اشتراک بگذارید.',
       'ساعات پاسخگویی تیم پشتیبانی شنبه تا پنج‌شنبه، ۹:۰۰ تا ۱۸:۰۰ به وقت مسقط (GST) است. درخواست‌های ثبت‌شده خارج از این بازه در اولین روز کاری بررسی می‌شوند.'
     ],
@@ -331,9 +361,9 @@ const contactPage = {
     responseTitle: 'زمان پاسخ و پیگیری',
     responseCopy:
       'پیام‌های واتساپ و تماس‌های تلفنی در ساعات اداری معمولاً در همان روز پاسخ داده می‌شوند. درخواست‌های ثبت‌شده در پلتفرم پس از بررسی اولیه، وضعیت مرحله‌به‌مرحله دریافت می‌کنند.',
-    officesTitle: 'دفاتر و موقعیت مکانی',
+    officesTitle: 'مسیرها و پوشش خدمات',
     offices: [
-      ['دفتر عمان', 'مسقط · دفتر مرکزی و مسیر حواله عمان'],
+      ['مسیر عمان', 'مسقط · مسیر حواله عمان'],
       ['دفتر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
     ]
   },
@@ -360,9 +390,9 @@ const contactPage = {
     responseTitle: 'Response time and follow-up',
     responseCopy:
       'WhatsApp messages and phone calls during business hours are usually answered the same day. Platform requests receive stage-by-stage status updates after initial review.',
-    officesTitle: 'Offices and locations',
+    officesTitle: 'Corridors and coverage',
     offices: [
-      ['Oman office', 'Muscat · Headquarters and Oman remittance corridor'],
+      ['Oman corridor', 'Muscat · Oman remittance corridor'],
       ['Turkey office', 'Istanbul · Turkey and Europe corridor']
     ]
   },
@@ -389,9 +419,9 @@ const contactPage = {
     responseTitle: 'وقت الرد والمتابعة',
     responseCopy:
       'تُرد رسائل واتساب والمكالمات خلال ساعات العمل عادة في نفس اليوم. تتلقى الطلبات المسجلة على المنصة تحديثات مرحلية بعد المراجعة الأولية.',
-    officesTitle: 'المكاتب والمواقع',
+    officesTitle: 'المسارات والتغطية',
     offices: [
-      ['مكتب عُمان', 'مسقط · المقر الرئيسي ومسار تحويلات عُمان'],
+      ['مسار عُمان', 'مسقط · مسار تحويلات عُمان'],
       ['مكتب تركيا', 'إسطنبول · مسار تركيا وأوروبا']
     ]
   }
@@ -713,17 +743,17 @@ const legalPage = {
 
 const contactItems = {
   fa: [
-    ['عمان', '+968 9612 9711'],
+    ['عمان', '+968 7710 0290'],
     ['ترکیه', '+90 531 733 4478'],
     ['ایران', '+98 912 113 3817']
   ],
   en: [
-    ['Oman', '+968 9612 9711'],
+    ['Oman', '+968 7710 0290'],
     ['Turkey', '+90 531 733 4478'],
     ['Iran', '+98 912 113 3817']
   ],
   ar: [
-    ['عُمان', '+968 9612 9711'],
+    ['عُمان', '+968 7710 0290'],
     ['تركيا', '+90 531 733 4478'],
     ['إيران', '+98 912 113 3817']
   ]
@@ -748,8 +778,59 @@ export default async function StaticPage({
   const serviceCopy = servicePage[locale];
   const whatsappHref = getWhatsAppHref(locale);
 
+  const guide = isGuideSlug(page);
+  const meta = guide ? guideMeta[locale][page] : getPageMeta(locale, page as PublicPage);
+  const homeLabel = locale === 'fa' ? 'اومانی' : locale === 'ar' ? 'أوماني' : 'OMoney';
+  const breadcrumbs = breadcrumbJsonLd([
+    { name: homeLabel, path: localizedPath(locale) },
+    { name: title, path: localizedPath(locale, page) }
+  ]);
+  const pageType =
+    page === 'contact' ? 'ContactPage' : page === 'about' ? 'AboutPage' : 'WebPage';
+  const faqItems = faqPage[locale].groups.flatMap((group) =>
+    group.items.map(([question, answer]) => [question, answer] as [string, string])
+  );
+
   return (
     <SiteShell locale={locale}>
+      <JsonLd data={organizationJsonLd(locale)} />
+      <JsonLd
+        data={webPageJsonLd({
+          locale,
+          path: localizedPath(locale, page),
+          name: meta.title,
+          description: meta.description,
+          type: pageType
+        })}
+      />
+      <JsonLd data={breadcrumbs} />
+      {page === 'faq' ? <JsonLd data={faqPageJsonLd(faqItems)} /> : null}
+      {guide ? (
+        <JsonLd
+          data={articleJsonLd({
+            locale,
+            slug: page,
+            headline: corridorGuides[page as keyof typeof corridorGuides][locale].title,
+            description: meta.description,
+            datePublished: '2026-06-24',
+            dateModified: '2026-12-03'
+          })}
+        />
+      ) : null}
+
+      <nav aria-label={locale === 'fa' ? 'مسیر صفحه' : locale === 'ar' ? 'مسار الصفحة' : 'Breadcrumb'} className="mx-auto max-w-7xl px-4 pt-4 md:px-6">
+        <ol className="flex flex-wrap items-center gap-2 text-xs text-[#47525f]">
+          <li>
+            <Link href={localizedPath(locale)} className="hover:text-[#101e30]">
+              {homeLabel}
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="font-semibold text-[#101e30]">
+            {title}
+          </li>
+        </ol>
+      </nav>
       {page === 'services' ? (
         <section className="hero-premium min-h-[620px]">
           <CinematicBackground variant="hero" scene="global" priority />
@@ -1142,19 +1223,15 @@ function ContactContent({ locale }: { locale: keyof typeof pages }) {
             <h2 className="mt-3 text-3xl font-semibold text-[#101e30]">{contact.officesTitle}</h2>
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
-            <OfficeMap
+            <CorridorCard
               title={contact.offices[0][0]}
               copy={contact.offices[0][1]}
-              eyebrow={rtl ? 'موقعیت دفتر' : 'Office location'}
-              mapTitle={rtl ? 'نقشه دفتر عمان' : 'Oman office map'}
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3655.3697913581327!2d58.48208117506901!3d23.626924393506066!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3e91f9a2c012b881%3A0x3c7e13c641358cf!2sEstio%20technology%20development!5e0!3m2!1sen!2som!4v1779019120796!5m2!1sen!2som"
+              eyebrow={rtl ? 'کانال رسمی' : 'Official channel'}
             />
-            <OfficeMap
+            <CorridorCard
               title={contact.offices[1][0]}
               copy={contact.offices[1][1]}
-              eyebrow={rtl ? 'موقعیت دفتر' : 'Office location'}
-              mapTitle={rtl ? 'نقشه دفتر ترکیه' : 'Turkey office map'}
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1505.1290785374433!2d28.649634697547093!3d41.01960767853349!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14b55f602ad1050b%3A0xa853d019647567c4!2zbWFuaWdydXDZhdin2YbbjCDar9ix2YjZvg!5e0!3m2!1sen!2som!4v1779019675440!5m2!1sen!2som"
+              eyebrow={rtl ? 'کانال رسمی' : 'Official channel'}
             />
           </div>
         </div>
@@ -1328,19 +1405,15 @@ function AboutContent({ locale }: { locale: keyof typeof pages }) {
             <h2 className="mt-3 text-3xl font-semibold text-[#101e30]">{about.officesTitle}</h2>
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
-            <OfficeMap
+            <CorridorCard
               title={about.offices[0][0]}
               copy={about.offices[0][1]}
-              eyebrow={rtl ? 'موقعیت دفتر' : 'Office location'}
-              mapTitle={rtl ? 'نقشه دفتر عمان' : 'Oman office map'}
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3655.3697913581327!2d58.48208117506901!3d23.626924393506066!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3e91f9a2c012b881%3A0x3c7e13c641358cf!2sEstio%20technology%20development!5e0!3m2!1sen!2som!4v1779019120796!5m2!1sen!2som"
+              eyebrow={rtl ? 'کانال رسمی' : 'Official channel'}
             />
-            <OfficeMap
+            <CorridorCard
               title={about.offices[1][0]}
               copy={about.offices[1][1]}
-              eyebrow={rtl ? 'موقعیت دفتر' : 'Office location'}
-              mapTitle={rtl ? 'نقشه دفتر ترکیه' : 'Turkey office map'}
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1505.1290785374433!2d28.649634697547093!3d41.01960767853349!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14b55f602ad1050b%3A0xa853d019647567c4!2zbWFuaWdydXDZhdin2YbbjCDar9ix2YjZvg!5e0!3m2!1sen!2som!4v1779019675440!5m2!1sen!2som"
+              eyebrow={rtl ? 'کانال رسمی' : 'Official channel'}
             />
           </div>
         </div>
@@ -1492,18 +1565,21 @@ function LegalContent({ locale, page }: { locale: keyof typeof pages; page: 'ter
   );
 }
 
-function OfficeMap({
+/**
+ * Corridor summary card.
+ *
+ * OMoney does not publish a staffed street address, so this deliberately renders
+ * no map embed and no office address. It describes the served corridor instead,
+ * which keeps the page consistent with the organization structured data.
+ */
+function CorridorCard({
   title,
   copy,
-  eyebrow,
-  mapTitle,
-  src
+  eyebrow
 }: {
   title: string;
   copy: string;
   eyebrow: string;
-  mapTitle: string;
-  src: string;
 }) {
   return (
     <article className="surface overflow-hidden rounded-2xl">
@@ -1512,14 +1588,6 @@ function OfficeMap({
         <h3 className="mt-2 text-2xl font-semibold text-[#101e30]">{title}</h3>
         <p className="mt-2 leading-7 text-[#5f6b78]">{copy}</p>
       </div>
-      <iframe
-        title={mapTitle}
-        src={src}
-        className="h-[320px] w-full border-0"
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-        allowFullScreen
-      />
     </article>
   );
 }

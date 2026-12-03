@@ -113,7 +113,7 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
       kicker: 'راهنمای مسیر عمان',
       title: 'حواله از عمان و مسقط: مدارک، مراحل و زمان پردازش',
       copy:
-        'اومانی با دفتر مرکزی در مسقط، مسیر حواله عمان را با بررسی انسانی، کنترل هویت و پیگیری شفاف مدیریت می‌کند.',
+        'اومانی مسیر حواله عمان را با بررسی انسانی، کنترل هویت و پیگیری شفاف مدیریت می‌کند.',
       intro: [
         'حواله عمان یکی از پرتقاضاترین مسیرهای مالی در منطقه خلیج فارس است. بسیاری از مشتریان در عمان به دنبال انتقال وجه به ایران، ترکیه، اروپا و دیگر مقاصد با نرخ شفاف و پشتیبانی قابل اعتماد هستند. اومانی این مسیر را با تمرکز بر فرآیند روشن و پاسخگویی واقعی ارائه می‌کند.',
         'برخلاف سامانه‌های کاملاً خودکار، هر درخواست حواله از عمان پیش از پردازش از نظر مسیر، مبلغ، مدارک، هویت فرستنده و گیرنده و وضعیت پرداخت بررسی می‌شود. این رویکرد برای کاهش ریسک، رعایت الزامات KYC/AML و حفاظت از مشتری ضروری است.',
@@ -287,7 +287,7 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
         'مسیر حواله دبی و امارات یکی از پرترافیک‌ترین مسیرهای منطقه است و اومانی آن را با هماهنگی عملیاتی شفاف پشتیبانی می‌کند.',
       intro: [
         'دبی و امارات متحده عربی به‌عنوان مرکز مالی منطقه، نقش مهمی در انتقال‌های بین‌المللی دارند. بسیاری از مشتریان به دنبال صرافی در دبی با نرخ روشن، بررسی مدارک و پشتیبانی قابل پیگیری هستند.',
-        'اومانی مسیر امارات را در کنار دفتر مرکزی مسقط مدیریت می‌کند. هر درخواست پیش از اجرا از نظر مبدأ، مقصد، مبلغ، مدارک و انطباق بررسی می‌شود.',
+        'اومانی مسیر امارات را در کنار مسیر عمان مدیریت می‌کند. هر درخواست پیش از اجرا از نظر مبدأ، مقصد، مبلغ، مدارک و انطباق بررسی می‌شود.',
         'این صفحه راهنمای عملی برای مشتریانی است که قصد دارند از مسیر دبی یا امارات حواله ثبت کنند یا درباره تبدیل ارز مشاوره بگیرند.'
       ],
       sections: [
@@ -343,7 +343,7 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
         'The Dubai and UAE remittance corridor is one of the busiest in the region. OMoney supports it with transparent operational coordination.',
       intro: [
         'Dubai and the UAE play a central role in regional international transfers. Many clients need exchange in Dubai with clear rates, document review, and traceable support.',
-        'OMoney manages the UAE corridor alongside its Muscat headquarters. Every request is reviewed for origin, destination, amount, documents, and compliance before execution.',
+        'OMoney manages the UAE corridor alongside its Oman corridor operations. Every request is reviewed for origin, destination, amount, documents, and compliance before execution.',
         'This page is a practical guide for clients planning remittance or exchange from Dubai or the wider UAE.'
       ],
       sections: [
@@ -454,10 +454,10 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
       kicker: 'راهنمای مسیر ترکیه',
       title: 'حواله از ترکیه و استانبول: مسیر اروپا و مقاصد منتخب',
       copy:
-        'دفتر اومانی در استانبول مسیر ترکیه و ارتباط با اروپا را با پشتیبانی عملیاتی و بررسی انسانی پوشش می‌دهد.',
+        'اومانی مسیر ترکیه و ارتباط با اروپا را با پشتیبانی عملیاتی و بررسی انسانی پوشش می‌دهد.',
       intro: [
         'ترکیه به‌ویژه استانبول، پل مالی مهم میان خاورمیانه و اروپا است. مشتریان زیادی به دنبال حواله ترکیه با نرخ شفاف، مدارک روشن و پشتیبانی فارسی یا انگلیسی هستند.',
-        'اومانی خدمات صرافی در استانبول و مسیرهای منتخب به اروپا و مقاصد بین‌المللی را با همان استاندارد دفتر مرکزی مسقط ارائه می‌کند.',
+        'اومانی خدمات صرافی در مسیر استانبول و مسیرهای منتخب به اروپا و مقاصد بین‌المللی را با همان استاندارد عملیاتی مسیر عمان ارائه می‌کند.',
         'این راهنما مراحل، مدارک و انتظارات زمانی برای حواله از ترکیه را توضیح می‌دهد. جزئیات هر درخواست پس از بررسی عملیاتی تعیین می‌شود.'
       ],
       sections: [
@@ -513,7 +513,7 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
         'OMoney’s Istanbul office covers the Turkey corridor and links to Europe with human-reviewed operational support.',
       intro: [
         'Turkey, especially Istanbul, is a key financial bridge between the Middle East and Europe. Many clients need Turkey remittance with clear rates, documented processes, and Persian or English support.',
-        'OMoney provides exchange in Istanbul and selected routes to Europe and international destinations under the same standards as the Muscat headquarters.',
+        'OMoney provides exchange on the Istanbul corridor and selected routes to Europe and international destinations under the same operational standards as its Oman corridor.',
         'This guide explains steps, documents, and timing expectations for transfers from Turkey. Each request is finalized after operational review.'
       ],
       sections: [
