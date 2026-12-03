@@ -264,7 +264,7 @@ const aboutPage = {
     officesTitle: 'مسیرهای عملیاتی',
     offices: [
       ['مسیر عمان', 'مسقط · مسیر حواله عمان'],
-      ['دفتر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
+      ['مسیر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
     ]
   },
   en: {
@@ -298,7 +298,7 @@ const aboutPage = {
     officesTitle: 'Operating corridors',
     offices: [
       ['Oman corridor', 'Muscat · Oman remittance corridor'],
-      ['Turkey office', 'Istanbul · Turkey and Europe corridor']
+      ['Turkey corridor', 'Istanbul · Turkey and Europe corridor']
     ]
   },
   ar: {
@@ -342,7 +342,7 @@ const contactPage = {
     kicker: 'تماس با اومانی',
     title: 'پشتیبانی انسانی برای حواله، صرافی و مشاوره مسیر انتقال',
     copy:
-      'تیم اومانی از مسقط، استانبول و کانال‌های ارتباطی بین‌المللی پاسخگوی سوالات شما درباره حواله، تبدیل ارز، مدارک و زمان پردازش است.',
+      'تیم پشتیبانی اومانی از طریق کانال‌های ارتباطی رسمی به سوالات شما درباره حواله، تبدیل ارز، مدارک و زمان پردازش پاسخ می‌دهد.',
     introTitle: 'چگونه با اومانی ارتباط بگیرید؟',
     introBody: [
       'اومانی یک خدمات صرافی و حواله بین‌المللی است که مسیر مسقط و مسیرهای منطقه‌ای را پوشش می‌دهد. مشتریان می‌توانند پیش از ثبت درخواست، درباره مسیر انتقال، نرخ تقریبی، مدارک مورد نیاز و زمان پردازش با کارشناسان ما صحبت کنند. برخلاف سامانه‌های کاملاً خودکار، هر درخواست توسط تیم عملیاتی بررسی می‌شود.',
@@ -364,14 +364,14 @@ const contactPage = {
     officesTitle: 'مسیرها و پوشش خدمات',
     offices: [
       ['مسیر عمان', 'مسقط · مسیر حواله عمان'],
-      ['دفتر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
+      ['مسیر ترکیه', 'استانبول · مسیر ترکیه و اروپا']
     ]
   },
   en: {
     kicker: 'Contact OMoney',
     title: 'Human support for remittance, exchange, and transfer route advisory',
     copy:
-      'The OMoney team in Muscat and Istanbul responds to questions about remittance, currency exchange, documents, and processing times through official channels.',
+      'The OMoney support team responds to questions about remittance, currency exchange, documents, and processing times through official channels.',
     introTitle: 'How to reach OMoney',
     introBody: [
       'OMoney is an exchange and international remittance service headquartered in Muscat. Clients can speak with our specialists before submitting a request about transfer corridors, indicative rates, required documents, and expected processing time. Unlike fully automated systems, every request is reviewed by the operations team.',
@@ -393,7 +393,7 @@ const contactPage = {
     officesTitle: 'Corridors and coverage',
     offices: [
       ['Oman corridor', 'Muscat · Oman remittance corridor'],
-      ['Turkey office', 'Istanbul · Turkey and Europe corridor']
+      ['Turkey corridor', 'Istanbul · Turkey and Europe corridor']
     ]
   },
   ar: {

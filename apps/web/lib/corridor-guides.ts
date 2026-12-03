@@ -504,7 +504,7 @@ export const corridorGuides: Record<GuideSlug, Record<Locale, CorridorGuide>> = 
       ],
       timingNote: 'مدت زمان به مقصد، مبلغ و کامل بودن مدارک بستگی دارد.',
       ctaTitle: 'قبل از حواله از ترکیه با اومانی مشورت کنید',
-      ctaCopy: 'دفتر استانبول مسیر، مدارک و زمان تقریبی را برای شما بررسی می‌کند.'
+      ctaCopy: 'تیم پشتیبانی مسیر استانبول، مدارک و زمان تقریبی را برای شما بررسی می‌کند.'
     },
     en: {
       kicker: 'Turkey corridor guide',

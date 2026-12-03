@@ -67,7 +67,7 @@ export function InstitutionalFooter({
 
           <div>
             <h3 className="text-sm font-semibold uppercase tracking-wider text-[#dec58d]">
-              {locale === 'fa' ? 'دفاتر و مسیرها' : locale === 'ar' ? 'المكاتب والمسارات' : 'Offices & corridors'}
+              {locale === 'fa' ? 'مسیرهای عملیاتی' : locale === 'ar' ? 'المسارات التشغيلية' : 'Operating corridors'}
             </h3>
             <ul className="mt-4 space-y-4">
               {officeList.map((office) => (
