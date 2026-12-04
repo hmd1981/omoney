@@ -85,7 +85,7 @@ export class ExchangeRatesService {
         enableLiveRates: true,
         defaultProvider: this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'currency-api'),
         fallbackProvider: this.config.get<string>('EXCHANGE_RATE_FALLBACK_PROVIDER', 'manual'),
-        staleAfterSec: Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300')),
+        staleAfterSec: Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '900')),
         globalBuyMarkupPercent: Number(this.config.get<string>('EXCHANGE_RATE_BUY_MARKUP_PERCENT', '0.75')),
         globalSellMarkupPercent: Number(this.config.get<string>('EXCHANGE_RATE_SELL_MARKUP_PERCENT', '0.75'))
       }
@@ -108,7 +108,7 @@ export class ExchangeRatesService {
         enableLiveRates: data.enableLiveRates ?? true,
         defaultProvider: data.defaultProvider ?? this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'currency-api'),
         fallbackProvider: data.fallbackProvider ?? this.config.get<string>('EXCHANGE_RATE_FALLBACK_PROVIDER', 'manual'),
-        staleAfterSec: data.staleAfterSec ?? Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300')),
+        staleAfterSec: data.staleAfterSec ?? Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '900')),
         globalBuyMarkupPercent: data.globalBuyMarkupPercent ?? Number(this.config.get<string>('EXCHANGE_RATE_BUY_MARKUP_PERCENT', '0.75')),
         globalSellMarkupPercent: data.globalSellMarkupPercent ?? Number(this.config.get<string>('EXCHANGE_RATE_SELL_MARKUP_PERCENT', '0.75'))
       }
@@ -357,7 +357,7 @@ export class ExchangeRatesService {
   }
 
   private markStaleIfNeeded(rates: PublicExchangeRate[]): PublicExchangeRate[] {
-    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300'));
+    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '900'));
     return rates.map((rate) => ({
       ...rate,
       stale: rate.stale || isStaleByAge(rate.updatedAt, staleAfterSec)
@@ -379,7 +379,7 @@ export class ExchangeRatesService {
     },
     forceStale = false
   ): PublicExchangeRate {
-    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300'));
+    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '900'));
     const stale = forceStale || snapshot.stale === true || isStaleByAge(snapshot.createdAt, staleAfterSec);
     return {
       baseCurrency: snapshot.baseCurrency,

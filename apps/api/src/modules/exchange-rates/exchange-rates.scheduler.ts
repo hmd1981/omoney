@@ -69,13 +69,28 @@ export class ExchangeRatesScheduler implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Age after which served rates are flagged stale.
+   *
+   * Defaults to three refresh intervals on purpose. The refresh tick is coarse
+   * (up to ~15s late), so a threshold equal to the refresh interval makes the
+   * data cross the line for a few seconds in every cycle and shows users a
+   * "stale" badge on healthy data. Three intervals tolerates a missed refresh
+   * while still surfacing a real outage quickly.
+   */
+  staleAfterSec(): number {
+    const configured = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '900'));
+    if (!Number.isFinite(configured) || configured <= 0) return this.refreshIntervalSec() * 3;
+    return Math.floor(configured);
+  }
+
+  /**
    * Operator-facing health. `staleAgeSec` is the age of the NEWEST PUBLISHED
    * DATA, not of the last attempt — during an outage this keeps growing and the
    * endpoint reports `degraded: true` instead of a misleading green.
    */
   async getDiagnostics(): Promise<ExchangeRatesDiagnostics> {
     const state = await this.cache.getSchedulerState(this.refreshIntervalSec());
-    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300'));
+    const staleAfterSec = this.staleAfterSec();
 
     let lastSuccessMs = state.lastSuccessAt ? Date.parse(state.lastSuccessAt) : NaN;
     if (!Number.isFinite(lastSuccessMs)) {
