@@ -14,6 +14,9 @@ export type ProviderRate = {
   sourceDate?: string | null;
   providerChangeAmount?: number | null;
   unavailable: boolean;
+  // Set when the upstream marks the value itself as stale (the provider's own
+  // freshness flag, distinct from our age-based staleness).
+  providerStale?: boolean;
 };
 
 export type PublicExchangeRate = {

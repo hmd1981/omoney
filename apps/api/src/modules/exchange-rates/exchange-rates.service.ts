@@ -4,8 +4,27 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma.service';
 import { CompositeRateProvider } from './providers/composite-rate.provider';
 import { ExchangeRatesCache } from './exchange-rates.cache';
-import { HOMEPAGE_PAIRS, ProviderRate, PublicCatalogRate, PublicExchangeRate } from './types/exchange-rate.types';
-import { NavasanProvider } from './providers/navasan.provider';
+import {
+  HOMEPAGE_PAIRS,
+  ProviderRate,
+  PublicCatalogRate,
+  PublicExchangeRate
+} from './types/exchange-rate.types';
+import { computeSnapshotRate, isStaleByAge } from './pricing';
+
+/**
+ * Result of one scheduled refresh.
+ *
+ * `persisted` is the important field: it says whether *new provider data* was
+ * written. A refresh that keeps last-known-good data is NOT a success, even
+ * though it does not throw — reporting it as one is what previously let a
+ * 15-hour outage show green health.
+ */
+export type ScheduledRefreshOutcome = {
+  persisted: boolean;
+  dataUpdatedAt: string | null;
+  reason?: string;
+};
 
 @Injectable()
 export class ExchangeRatesService {
@@ -15,8 +34,7 @@ export class ExchangeRatesService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly cache: ExchangeRatesCache,
-    private readonly provider: CompositeRateProvider,
-    private readonly navasan: NavasanProvider
+    private readonly provider: CompositeRateProvider
   ) {}
 
   async homepageRates(): Promise<PublicExchangeRate[]> {
@@ -29,32 +47,33 @@ export class ExchangeRatesService {
     return this.refreshFromManualOnly();
   }
 
-  async catalogRates() {
+  async catalogRates(): Promise<PublicCatalogRate[]> {
     const homepage = await this.homepageRates();
     const cached = await this.cache.getCatalog().catch(() => null);
     if (cached?.length) {
       return this.mergeHomepageCurrenciesIntoCatalog(cached, homepage);
     }
 
-    try {
-      const catalog = await this.navasan.fetchCatalogRates();
-      const merged = this.mergeHomepageCurrenciesIntoCatalog(catalog, homepage);
-      if (merged.length) {
-        await this.cache.setCatalog(merged, this.cacheTtlSec());
-        return merged;
-      }
-    } catch (error) {
-      this.logger.warn(`Catalog rate fetch failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    const fromSnapshots = await this.catalogFromLatestSnapshots();
+    if (fromSnapshots.length) {
+      return this.mergeHomepageCurrenciesIntoCatalog(fromSnapshots, homepage);
     }
 
-    return this.catalogFromLatestSnapshots();
+    return [];
   }
 
   async providerHealth() {
+    const providers = await this.provider.providersHealth();
+    const active = this.provider.activeProviderName();
     return {
-      provider: this.navasan.name,
-      healthy: await this.navasan.healthCheck()
+      provider: active,
+      healthy: providers.find((entry) => entry.provider === active)?.healthy ?? false,
+      providers
     };
+  }
+
+  providerName(): string {
+    return this.provider.activeProviderName();
   }
 
   async getSettings() {
@@ -64,7 +83,7 @@ export class ExchangeRatesService {
       create: {
         id: 'global',
         enableLiveRates: true,
-        defaultProvider: this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'navasan'),
+        defaultProvider: this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'currency-api'),
         fallbackProvider: this.config.get<string>('EXCHANGE_RATE_FALLBACK_PROVIDER', 'manual'),
         staleAfterSec: Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300')),
         globalBuyMarkupPercent: Number(this.config.get<string>('EXCHANGE_RATE_BUY_MARKUP_PERCENT', '0.75')),
@@ -87,7 +106,7 @@ export class ExchangeRatesService {
       create: {
         id: 'global',
         enableLiveRates: data.enableLiveRates ?? true,
-        defaultProvider: data.defaultProvider ?? this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'navasan'),
+        defaultProvider: data.defaultProvider ?? this.config.get<string>('EXCHANGE_RATE_DEFAULT_PROVIDER', 'currency-api'),
         fallbackProvider: data.fallbackProvider ?? this.config.get<string>('EXCHANGE_RATE_FALLBACK_PROVIDER', 'manual'),
         staleAfterSec: data.staleAfterSec ?? Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300')),
         globalBuyMarkupPercent: data.globalBuyMarkupPercent ?? Number(this.config.get<string>('EXCHANGE_RATE_BUY_MARKUP_PERCENT', '0.75')),
@@ -96,16 +115,19 @@ export class ExchangeRatesService {
     });
   }
 
-  upsertOverride(baseCurrency: string, data: {
-    enabled?: boolean;
-    frozen?: boolean;
-    manualMarketRateToman?: number | null;
-    buyMarkupPercent?: number | null;
-    sellMarkupPercent?: number | null;
-    fixedBuyRateToman?: number | null;
-    fixedSellRateToman?: number | null;
-    reason?: string | null;
-  }) {
+  upsertOverride(
+    baseCurrency: string,
+    data: {
+      enabled?: boolean;
+      frozen?: boolean;
+      manualMarketRateToman?: number | null;
+      buyMarkupPercent?: number | null;
+      sellMarkupPercent?: number | null;
+      fixedBuyRateToman?: number | null;
+      fixedSellRateToman?: number | null;
+      reason?: string | null;
+    }
+  ) {
     return this.prisma.exchangeRateOverride.upsert({
       where: { baseCurrency_quoteCurrency: { baseCurrency, quoteCurrency: 'TOMAN' } },
       update: data,
@@ -117,113 +139,164 @@ export class ExchangeRatesService {
     });
   }
 
-  async refreshScheduledRates() {
+  /**
+   * One scheduled refresh. Never throws for "no usable data" — it reports
+   * `persisted: false` instead, so the caller records a failure rather than a
+   * success. Last-known-good snapshots are always kept.
+   */
+  async refreshScheduledRates(): Promise<ScheduledRefreshOutcome> {
     const settings = await this.getSettings();
     if (!settings.enableLiveRates) {
-      return this.latestSnapshots();
+      const snapshots = await this.latestSnapshots();
+      return {
+        persisted: false,
+        dataUpdatedAt: this.newestUpdatedAt(snapshots),
+        reason: 'live rates are disabled'
+      };
     }
-    const bundle = await this.navasan.fetchBundle();
-    const homepage = await this.normalizeAndPersist(this.navasan.name, bundle.homepage);
-    await this.cache.setCatalog(this.mergeHomepageCurrenciesIntoCatalog(bundle.catalog, homepage), this.cacheTtlSec());
-    return homepage;
+
+    const { provider, rates } = await this.provider.fetchLatestRates();
+    const hasUsableRate = rates.some(
+      (rate) => !rate.unavailable && rate.marketRateIrr !== null && rate.marketRateIrr > 0
+    );
+    if (!hasUsableRate) {
+      const snapshots = await this.latestSnapshots();
+      const reason = `No usable market rates from provider "${provider}"`;
+      this.logger.warn(`${reason}; keeping last-known-good snapshots`);
+      return { persisted: false, dataUpdatedAt: this.newestUpdatedAt(snapshots), reason };
+    }
+
+    const homepage = await this.normalizeAndPersist(provider, rates);
+    const catalog = await this.provider.fetchCatalogRates();
+    await this.cache.setCatalog(this.mergeHomepageCurrenciesIntoCatalog(catalog, homepage), this.cacheTtlSec());
+    return {
+      persisted: true,
+      dataUpdatedAt: this.newestUpdatedAt(homepage) ?? new Date().toISOString()
+    };
   }
 
-  private async refreshFromProvider() {
+  private async refreshFromProvider(): Promise<PublicExchangeRate[]> {
     const { provider, rates } = await this.provider.fetchLatestRates();
     return this.normalizeAndPersist(provider, rates);
   }
 
-  private async refreshFromManualOnly() {
+  private async refreshFromManualOnly(): Promise<PublicExchangeRate[]> {
     const manual = await this.provider.fetchLatestRates();
     return this.normalizeAndPersist(manual.provider, manual.rates);
   }
 
-  private async normalizeAndPersist(provider: string, rates: ProviderRate[]) {
+  private async normalizeAndPersist(provider: string, rates: ProviderRate[]): Promise<PublicExchangeRate[]> {
     const [previous, settings, overrides] = await Promise.all([
       this.latestSnapshotMap(),
       this.getSettings(),
       this.prisma.exchangeRateOverride.findMany()
     ]);
     const overrideMap = new Map(overrides.map((override) => [override.baseCurrency, override]));
-    const now = new Date();
-    const normalized = await Promise.all(HOMEPAGE_PAIRS.map(async (pair) => {
-      const rate = rates.find((item) => item.baseCurrency === pair.baseCurrency);
-      const prior = previous.get(pair.baseCurrency);
-      const override = overrideMap.get(pair.baseCurrency);
-      const manualRateToman = override?.manualMarketRateToman ? Number(override.manualMarketRateToman) : null;
-      const providerMarketRateIrr = rate?.marketRateIrr ?? null;
-      const useManual = Boolean(override?.enabled && manualRateToman !== null);
-      const frozenMarketRateToman = override?.frozen && prior?.marketRateToman ? Number(prior.marketRateToman) : null;
-      const marketRateToman = useManual
-        ? manualRateToman
-        : frozenMarketRateToman ?? (providerMarketRateIrr === null ? null : providerMarketRateIrr / 10);
-      const marketRateIrr = marketRateToman === null ? null : marketRateToman * 10;
-      const buyRateToman = marketRateToman === null
-        ? null
-        : override?.fixedBuyRateToman
-          ? Number(override.fixedBuyRateToman)
-          : this.applyMarkup(marketRateToman, -1, override?.buyMarkupPercent ? Number(override.buyMarkupPercent) : Number(settings.globalBuyMarkupPercent));
-      const sellRateToman = marketRateToman === null
-        ? null
-        : override?.fixedSellRateToman
-          ? Number(override.fixedSellRateToman)
-          : this.applyMarkup(marketRateToman, 1, override?.sellMarkupPercent ? Number(override.sellMarkupPercent) : Number(settings.globalSellMarkupPercent));
-      const providerChangeAmountToman = rate?.providerChangeAmount === null || rate?.providerChangeAmount === undefined
-        ? null
-        : rate.providerChangeAmount / 10;
-      const changeAmount = providerChangeAmountToman ?? (
-        marketRateToman === null || !prior?.marketRateToman
-          ? null
-          : marketRateToman - Number(prior.marketRateToman)
-      );
-      const direction = changeAmount === null ? 'unknown' : changeAmount > 0 ? 'up' : changeAmount < 0 ? 'down' : 'stable';
-      const unavailable = marketRateToman === null || (!useManual && !frozenMarketRateToman && (rate?.unavailable ?? true));
 
-      const snapshot = await this.prisma.exchangeRateSnapshot.create({
-        data: {
-          baseCurrency: pair.baseCurrency,
-          quoteCurrency: pair.providerQuoteCurrency,
-          displayCurrency: pair.displayQuoteCurrency,
-          marketRateIrr: marketRateIrr === null ? null : new Prisma.Decimal(marketRateIrr),
-          marketRateToman: marketRateToman === null ? null : new Prisma.Decimal(marketRateToman),
-          buyRateToman: buyRateToman === null ? null : new Prisma.Decimal(buyRateToman),
-          sellRateToman: sellRateToman === null ? null : new Prisma.Decimal(sellRateToman),
-          sourceProvider: useManual ? 'manual-override' : frozenMarketRateToman !== null ? 'frozen' : provider,
-          sourceKey: useManual ? `ADMIN_${pair.baseCurrency}_TOMAN` : rate?.sourceKey ?? null,
-          sourceTimestamp: rate?.sourceTimestamp ?? null,
-          direction,
-          changeAmount: changeAmount === null ? null : new Prisma.Decimal(changeAmount),
-          stale: false,
-          unavailable
-        }
-      });
+    const normalized = await Promise.all(
+      HOMEPAGE_PAIRS.map(async (pair) => {
+        const rate = rates.find((item) => item.baseCurrency === pair.baseCurrency);
+        const prior = previous.get(pair.baseCurrency);
+        const override = overrideMap.get(pair.baseCurrency);
 
-      return this.toPublicRate(snapshot);
-    }));
+        const priced = computeSnapshotRate({
+          pair,
+          rate,
+          priorMarketRateToman: prior?.marketRateToman ? Number(prior.marketRateToman) : null,
+          override: override
+            ? {
+                enabled: override.enabled,
+                frozen: override.frozen,
+                manualMarketRateToman: override.manualMarketRateToman
+                  ? Number(override.manualMarketRateToman)
+                  : null,
+                buyMarkupPercent: override.buyMarkupPercent ? Number(override.buyMarkupPercent) : null,
+                sellMarkupPercent: override.sellMarkupPercent ? Number(override.sellMarkupPercent) : null,
+                fixedBuyRateToman: override.fixedBuyRateToman ? Number(override.fixedBuyRateToman) : null,
+                fixedSellRateToman: override.fixedSellRateToman ? Number(override.fixedSellRateToman) : null
+              }
+            : null,
+          settings: {
+            globalBuyMarkupPercent: Number(settings.globalBuyMarkupPercent),
+            globalSellMarkupPercent: Number(settings.globalSellMarkupPercent)
+          },
+          providerName: provider
+        });
+
+        const snapshot = await this.prisma.exchangeRateSnapshot.create({
+          data: {
+            baseCurrency: pair.baseCurrency,
+            quoteCurrency: pair.providerQuoteCurrency,
+            displayCurrency: pair.displayQuoteCurrency,
+            marketRateIrr: priced.marketRateIrr === null ? null : new Prisma.Decimal(priced.marketRateIrr),
+            marketRateToman: priced.marketRateToman === null ? null : new Prisma.Decimal(priced.marketRateToman),
+            buyRateToman: priced.buyRateToman === null ? null : new Prisma.Decimal(priced.buyRateToman),
+            sellRateToman: priced.sellRateToman === null ? null : new Prisma.Decimal(priced.sellRateToman),
+            sourceProvider: priced.sourceProvider,
+            sourceKey: priced.sourceKey,
+            sourceTimestamp: priced.sourceTimestamp,
+            direction: priced.direction,
+            changeAmount: priced.changeAmount === null ? null : new Prisma.Decimal(priced.changeAmount),
+            stale: priced.stale,
+            unavailable: priced.unavailable
+          }
+        });
+
+        return this.toPublicRate(snapshot);
+      })
+    );
 
     await this.cache.setHomepage(normalized, this.cacheTtlSec());
+    void this.pruneOldSnapshots();
     return normalized;
   }
 
   private async latestSnapshotMap() {
     const snapshots = await this.prisma.exchangeRateSnapshot.findMany({
       where: { baseCurrency: { in: HOMEPAGE_PAIRS.map((pair) => pair.baseCurrency) } },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      distinct: ['baseCurrency']
     });
-    const map = new Map<string, (typeof snapshots)[number]>();
-    for (const snapshot of snapshots) {
-      if (!map.has(snapshot.baseCurrency)) map.set(snapshot.baseCurrency, snapshot);
-    }
-    return map;
+    return new Map(snapshots.map((snapshot) => [snapshot.baseCurrency, snapshot]));
   }
 
-  private async latestSnapshots() {
+  /**
+   * Keeps snapshot history bounded. Retail data is retained for 24 hours by
+   * policy, so only a rolling window per currency is needed for change
+   * detection; older rows are pruned by rank.
+   */
+  private async pruneOldSnapshots(keepPerCurrency = 96): Promise<void> {
+    const currencies = HOMEPAGE_PAIRS.map((pair) => pair.baseCurrency);
+    try {
+      await this.prisma.$executeRaw`
+        DELETE FROM "ExchangeRateSnapshot" AS s
+        WHERE s."baseCurrency" IN (${Prisma.join(currencies)})
+          AND s.id NOT IN (
+            SELECT id
+            FROM (
+              SELECT id,
+                ROW_NUMBER() OVER (
+                  PARTITION BY "baseCurrency"
+                  ORDER BY "createdAt" DESC
+                ) AS rn
+              FROM "ExchangeRateSnapshot"
+              WHERE "baseCurrency" IN (${Prisma.join(currencies)})
+            ) AS ranked
+            WHERE rn <= ${keepPerCurrency}
+          )
+      `;
+    } catch (error) {
+      this.logger.warn(
+        `Snapshot retention prune failed: ${error instanceof Error ? error.message : 'unknown error'}`
+      );
+    }
+  }
+
+  private async latestSnapshots(): Promise<PublicExchangeRate[]> {
     const map = await this.latestSnapshotMap();
     return HOMEPAGE_PAIRS.map((pair) => {
       const snapshot = map.get(pair.baseCurrency);
-      return snapshot
-        ? this.toPublicRate(snapshot, true)
-        : this.unavailableRate(pair.baseCurrency);
+      return snapshot ? this.toPublicRate(snapshot) : this.unavailableRate(pair.baseCurrency);
     });
   }
 
@@ -274,11 +347,20 @@ export class ExchangeRatesService {
     };
   }
 
-  private markStaleIfNeeded(rates: PublicExchangeRate[]) {
-    const staleAfterMs = this.config.get<number>('EXCHANGE_RATE_STALE_AFTER_SEC', 300) * 1000;
+  /** Newest `updatedAt` across the served rates, as ISO, or null when unknown. */
+  private newestUpdatedAt(rates: PublicExchangeRate[]): string | null {
+    const timestamps = rates
+      .map((rate) => Date.parse(rate.updatedAt))
+      .filter((value) => Number.isFinite(value));
+    if (!timestamps.length) return null;
+    return new Date(Math.max(...timestamps)).toISOString();
+  }
+
+  private markStaleIfNeeded(rates: PublicExchangeRate[]): PublicExchangeRate[] {
+    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300'));
     return rates.map((rate) => ({
       ...rate,
-      stale: Date.now() - new Date(rate.updatedAt).getTime() > staleAfterMs
+      stale: rate.stale || isStaleByAge(rate.updatedAt, staleAfterSec)
     }));
   }
 
@@ -292,10 +374,13 @@ export class ExchangeRatesService {
       sourceKey: string | null;
       direction: string;
       unavailable: boolean;
+      stale: boolean;
       createdAt: Date;
     },
-    stale = false
+    forceStale = false
   ): PublicExchangeRate {
+    const staleAfterSec = Number(this.config.get<string>('EXCHANGE_RATE_STALE_AFTER_SEC', '300'));
+    const stale = forceStale || snapshot.stale === true || isStaleByAge(snapshot.createdAt, staleAfterSec);
     return {
       baseCurrency: snapshot.baseCurrency,
       quoteCurrency: 'TOMAN',
@@ -308,13 +393,9 @@ export class ExchangeRatesService {
       stale,
       unavailable: snapshot.unavailable,
       direction: ['up', 'down', 'stable'].includes(snapshot.direction)
-        ? snapshot.direction as PublicExchangeRate['direction']
+        ? (snapshot.direction as PublicExchangeRate['direction'])
         : 'unknown'
     };
-  }
-
-  private applyMarkup(rate: number, direction: -1 | 1, percent: number) {
-    return Math.round(rate * (1 + direction * (percent / 100)));
   }
 
   private unavailableRate(baseCurrency: string): PublicExchangeRate {
@@ -333,7 +414,7 @@ export class ExchangeRatesService {
     };
   }
 
-  private cacheTtlSec() {
+  private cacheTtlSec(): number {
     return this.config.get<number>('EXCHANGE_RATE_CACHE_TTL_SEC', 600);
   }
 }

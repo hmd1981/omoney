@@ -7,6 +7,7 @@ import { ExchangeRatesScheduler } from './exchange-rates.scheduler';
 import { CompositeRateProvider } from './providers/composite-rate.provider';
 import { ManualRateProvider } from './providers/manual-rate.provider';
 import { NavasanProvider } from './providers/navasan.provider';
+import { CurrencyApiProvider } from './providers/currency-api.provider';
 
 @Module({
   controllers: [ExchangeRatesController],
@@ -17,8 +18,9 @@ import { NavasanProvider } from './providers/navasan.provider';
     ExchangeRatesScheduler,
     NavasanProvider,
     ManualRateProvider,
+    CurrencyApiProvider,
     CompositeRateProvider
   ],
-  exports: [ExchangeRatesService]
+  exports: [ExchangeRatesService, ExchangeRatesScheduler]
 })
 export class ExchangeRatesModule {}

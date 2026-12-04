@@ -807,8 +807,12 @@ export class AdminService {
     };
   }
 
-  refreshExchangeRates() {
-    return this.exchangeRatesService.refreshScheduledRates();
+  async refreshExchangeRates() {
+    // Triggers one scheduled refresh, then returns the rates being served. The
+    // scheduled path reports whether new data was persisted; the admin caller
+    // still receives the homepage array it has always received.
+    await this.exchangeRatesService.refreshScheduledRates();
+    return this.exchangeRatesService.homepageRates();
   }
 
   async updateExchangeRateSettings(

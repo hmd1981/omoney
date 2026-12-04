@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ExchangeRateProvider } from './exchange-rate-provider.interface';
+import { ProviderFetchError } from './provider-fetch.error';
 import { CURATED_CATALOG_KEYS, HOMEPAGE_PAIRS, ProviderRate, PublicCatalogRate } from '../types/exchange-rate.types';
 
 type RawNavasanResponse = Record<string, unknown>;
@@ -97,30 +98,49 @@ export class NavasanProvider implements ExchangeRateProvider {
   private async fetchPayload(): Promise<RawNavasanResponse> {
     const apiKey = this.config.get<string>('NAVASAN_API_KEY');
     const apiUrl = this.config.get<string>('NAVASAN_API_URL', 'http://api.navasan.tech/latest/');
-    if (!apiKey) throw new Error('Missing Navasan API key');
+    if (!apiKey) throw new ProviderFetchError('Missing Navasan API key');
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
-    let lastError: unknown;
     try {
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          const url = new URL(apiUrl);
-          url.searchParams.set('api_key', apiKey);
-          const response = await fetch(url, { signal: controller.signal });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const payload = await response.json();
-          if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid provider payload');
-          return payload as RawNavasanResponse;
-        } catch (error) {
-          lastError = error;
-          if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 250));
-        }
+      const url = new URL(apiUrl);
+      url.searchParams.set('api_key', apiKey);
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) {
+        // Carry the status and any Retry-After through so the scheduler can
+        // back off by the amount the provider asked for.
+        const retryAfterSec = this.parseRetryAfterSec(response);
+        const message = `HTTP ${response.status}`;
+        this.logger.warn(
+          `Navasan fetch failed: ${message}${retryAfterSec ? ` (retry-after=${retryAfterSec}s)` : ''}`
+        );
+        throw new ProviderFetchError('Provider unavailable', {
+          statusCode: response.status,
+          retryAfterSec
+        });
       }
+      const payload = await response.json();
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new ProviderFetchError('Invalid provider payload');
+      }
+      return payload as RawNavasanResponse;
+    } catch (error) {
+      if (error instanceof ProviderFetchError) throw error;
+      const message = error instanceof Error ? error.message : 'unknown error';
+      this.logger.warn(`Navasan fetch failed: ${message}`);
+      throw new ProviderFetchError('Provider unavailable');
     } finally {
       clearTimeout(timeout);
     }
-    this.logger.warn(`Navasan fetch failed: ${lastError instanceof Error ? lastError.message : 'unknown error'}`);
-    throw new Error('Provider unavailable');
+  }
+
+  private parseRetryAfterSec(response: Response): number | undefined {
+    const header = response.headers.get('retry-after');
+    if (!header) return undefined;
+    const seconds = Number(header);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.ceil(seconds);
+    const dateMs = Date.parse(header);
+    if (Number.isFinite(dateMs)) return Math.max(1, Math.ceil((dateMs - Date.now()) / 1000));
+    return undefined;
   }
 
   private toNumber(value: unknown): number | null {
